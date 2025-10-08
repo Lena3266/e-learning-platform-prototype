@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Mini E-Learning Platform</title>
+	<style>
+		body {
+			font-family: 'Segoe UI', Arial, sans-serif;
+			background: #f7f9fa;
+			margin: 0;
+			padding: 0;
+		}
+		.container {
+			max-width: 600px;
+			margin: 40px auto;
+			background: #fff;
+			border-radius: 8px;
+			box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+			padding: 32px 24px;
+		}
+		h1, h2 {
+			color: #2d3748;
+		}
+		.btn {
+			display: inline-block;
+			background: #3182ce;
+			color: #fff;
+			border: none;
+			border-radius: 4px;
+			padding: 8px 18px;
+			margin: 8px 0;
+			cursor: pointer;
+			font-size: 1rem;
+			transition: background 0.2s, box-shadow 0.2s;
+		}
+		.btn:hover {
+			background: #2563eb;
+			box-shadow: 0 2px 8px rgba(49,130,206,0.15);
+		}
+		.course-list {
+			list-style: none;
+			padding: 0;
+		}
+		.course-list li {
+			background: #edf2f7;
+			margin-bottom: 12px;
+			padding: 16px;
+			border-radius: 6px;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+		}
+		.lesson-list {
+			list-style: none;
+			padding: 0;
+		}
+		.lesson-list li {
+			background: #f1f5f9;
+			margin-bottom: 8px;
+			padding: 10px;
+			border-radius: 4px;
+		}
+		.progress-bar {
+			background: #e2e8f0;
+			border-radius: 4px;
+			height: 16px;
+			margin: 12px 0;
+			width: 100%;
+			overflow: hidden;
+		}
+		.progress {
+			background: #38a169;
+			height: 100%;
+			transition: width 0.3s;
+		}
+		.auth {
+			margin-bottom: 24px;
+		}
+		.input {
+			padding: 8px;
+			margin: 6px 0;
+			border: 1px solid #cbd5e1;
+			border-radius: 4px;
+			width: 100%;
+			box-sizing: border-box;
+		}
+		.link-btn {
+			background: none;
+			color: #3182ce;
+			border: none;
+			cursor: pointer;
+			text-decoration: underline;
+			font-size: 1rem;
+			margin-left: 8px;
+		}
+		.link-btn:hover {
+			color: #2563eb;
+		}
+		.completed {
+			color: #38a169;
+			font-weight: bold;
+		}
+	</style>
+</head>
+<body>
+	<div class="container" id="app"></div>
+	<script>
+	// --- Data ---
+	const courses = [
+		{
+			id: 1,
+			title: "Intro to HTML",
+			description: "Learn the basics of HTML.",
+			lessons: ["What is HTML?", "Tags & Elements", "Building a Page"],
+		},
+		{
+			id: 2,
+			title: "CSS Fundamentals",
+			description: "Style your web pages with CSS.",
+			lessons: ["Selectors", "Box Model", "Flexbox & Grid"],
+		},
+		{
+			id: 3,
+			title: "JavaScript Basics",
+			description: "Get started with JavaScript.",
+			lessons: ["Variables", "Functions", "DOM Manipulation"],
+		},
+	];
+
+	// --- Simple Auth ---
+	let currentUser = null;
+	function getUsers() {
+		return JSON.parse(localStorage.getItem('users') || '[]');
+	}
+	function saveUser(user) {
+		const users = getUsers();
+		users.push(user);
+		localStorage.setItem('users', JSON.stringify(users));
+	}
+	function findUser(username, password) {
+		return getUsers().find(u => u.username === username && u.password === password);
+	}
+
+	function continueAsGuest() {
+		currentUser = { username: 'Guest', guest: true };
+		renderHome();
+	}
+
+	// --- Progress ---
+	function getProgress(username) {
+		if (!username || username === 'Guest') {
+			return JSON.parse(localStorage.getItem('progress_guest') || '{}');
+		}
+		return JSON.parse(localStorage.getItem('progress_' + username) || '{}');
+	}
+	function setProgress(username, progress) {
+		if (!username || username === 'Guest') {
+			localStorage.setItem('progress_guest', JSON.stringify(progress));
+			return;
+		}
+		localStorage.setItem('progress_' + username, JSON.stringify(progress));
+	}
+
+	// --- UI Rendering ---
+	const app = document.getElementById('app');
+
+	function renderLogin() {
+		app.innerHTML = `
+			<div class="auth">
+				<h2>Log In</h2>
+				<input class="input" id="login-username" placeholder="Username" autocomplete="username">
+				<input class="input" id="login-password" type="password" placeholder="Password" autocomplete="current-password">
+				<button class="btn" id="login-btn">Log In</button>
+				<span>or</span>
+				<button class="link-btn" id="show-signup">Sign Up</button>
+				<div style="margin-top:12px;text-align:center;">
+					<button class="btn" id="guest-btn">Continue as Guest</button>
+				</div>
+			</div>
+		`;
+		document.getElementById('login-btn').onclick = () => {
+			const username = document.getElementById('login-username').value.trim();
+			const password = document.getElementById('login-password').value;
+			const user = findUser(username, password);
+			if (user) {
+				currentUser = user;
+				renderHome();
+			} else {
+				alert('Invalid credentials.');
+			}
+		};
+		document.getElementById('show-signup').onclick = renderSignup;
+		document.getElementById('guest-btn').onclick = continueAsGuest;
+	}
+
+	function renderSignup() {
+		app.innerHTML = `
+			<div class="auth">
+				<h2>Sign Up</h2>
+				<input class="input" id="signup-username" placeholder="Username" autocomplete="username">
+				<input class="input" id="signup-password" type="password" placeholder="Password" autocomplete="new-password">
+				<button class="btn" id="signup-btn">Sign Up</button>
+				<span>or</span>
+				<button class="link-btn" id="show-login">Log In</button>
+				<div style="margin-top:12px;text-align:center;">
+					<button class="btn" id="guest-btn">Continue as Guest</button>
+				</div>
+			</div>
+		`;
+		document.getElementById('signup-btn').onclick = () => {
+			const username = document.getElementById('signup-username').value.trim();
+			const password = document.getElementById('signup-password').value;
+			if (!username || !password) {
+				alert('Please enter a username and password.');
+				return;
+			}
+			if (getUsers().find(u => u.username === username)) {
+				alert('Username already exists.');
+				return;
+			}
+			saveUser({ username, password });
+			alert('Sign up successful! Please log in.');
+			renderLogin();
+		};
+		document.getElementById('show-login').onclick = renderLogin;
+		document.getElementById('guest-btn').onclick = continueAsGuest;
+	}
+
+	function renderHome() {
+		const progress = getProgress(currentUser.username);
+		app.innerHTML = `
+			<h1>Welcome, ${currentUser.username}!</h1>
+			${currentUser.guest ? '' : '<button class="btn" id="logout-btn">Log Out</button>'}
+			<h2>Courses</h2>
+			<ul class="course-list">
+				${courses.map(course => {
+					const completed = progress[course.id] && progress[course.id].completed;
+					return `<li>
+						<div>
+							<strong>${course.title}</strong><br>
+							<span>${course.description}</span>
+						</div>
+						<div>
+							${completed ? '<span class="completed">Completed</span>' : ''}
+							<button class="btn" data-id="${course.id}">View</button>
+						</div>
+					</li>`;
+				}).join('')}
+			</ul>
+			${currentUser.guest ? '<div style="margin-top:16px;text-align:center;"><button class="link-btn" id="login-link">Log In or Sign Up</button></div>' : ''}
+		`;
+		if (!currentUser.guest) {
+			document.getElementById('logout-btn').onclick = () => {
+				currentUser = null;
+				renderLogin();
+			};
+		}
+		document.querySelectorAll('.course-list .btn').forEach(btn => {
+			btn.onclick = () => {
+				const id = parseInt(btn.getAttribute('data-id'));
+				renderCourseDetail(id);
+			};
+		});
+		if (currentUser.guest) {
+			document.getElementById('login-link').onclick = renderLogin;
+		}
+	}
+
+	function renderCourseDetail(courseId) {
+		const course = courses.find(c => c.id === courseId);
+		const progress = getProgress(currentUser.username);
+		const completed = progress[courseId] && progress[courseId].completed;
+		const lessonsCompleted = progress[courseId] ? progress[courseId].lessonsCompleted || 0 : 0;
+		const totalLessons = course.lessons.length;
+		app.innerHTML = `
+			<button class="btn" id="back-btn">&larr; Back</button>
+			<h2>${course.title}</h2>
+			<div>${course.description}</div>
+			<div class="progress-bar">
+				<div class="progress" style="width:${(lessonsCompleted/totalLessons)*100}%"></div>
+			</div>
+			<ul class="lesson-list">
+				${course.lessons.map((lesson, idx) => {
+					const done = idx < lessonsCompleted;
+					return `<li>${done ? '✅' : ''} ${lesson}</li>`;
+				}).join('')}
+			</ul>
+			<button class="btn" id="next-lesson-btn" ${lessonsCompleted >= totalLessons ? 'disabled' : ''}>Mark Lesson as Completed</button>
+			<button class="btn" id="complete-course-btn" ${completed ? 'disabled' : ''}>Mark Course as Completed</button>
+			${currentUser.guest ? '<div style="margin-top:16px;text-align:center;"><button class="link-btn" id="login-link">Log In or Sign Up</button></div>' : ''}
+		`;
+		document.getElementById('back-btn').onclick = renderHome;
+		document.getElementById('next-lesson-btn').onclick = () => {
+			const newProgress = getProgress(currentUser.username);
+			newProgress[courseId] = newProgress[courseId] || { lessonsCompleted: 0, completed: false };
+			if (newProgress[courseId].lessonsCompleted < totalLessons) {
+				newProgress[courseId].lessonsCompleted++;
+				setProgress(currentUser.username, newProgress);
+				renderCourseDetail(courseId);
+			}
+		};
+		document.getElementById('complete-course-btn').onclick = () => {
+			const newProgress = getProgress(currentUser.username);
+			newProgress[courseId] = newProgress[courseId] || { lessonsCompleted: 0, completed: false };
+			newProgress[courseId].completed = true;
+			setProgress(currentUser.username, newProgress);
+			renderCourseDetail(courseId);
+		};
+		if (currentUser.guest) {
+			document.getElementById('login-link').onclick = renderLogin;
+		}
+	}
+
+	// --- App Init ---
+	if (!currentUser) {
+		renderLogin();
+	} else {
+		renderHome();
+	}
+	</script>
+</body>
+</html>
